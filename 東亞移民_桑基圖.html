@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>東亞各國移民至美國流量（桑基圖）</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    body { font-family: "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif; margin: 24px; background: #f7f8fa; color: #222; }
+    h1 { font-size: 22px; margin: 0 0 4px 0; }
+    .sub { color: #555; margin: 0 0 14px 0; font-size: 14px; line-height: 1.6; }
+    #main { width: 100%; max-width: 1280px; height: 720px; background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    .source { margin-top: 16px; font-size: 13px; color: #444; max-width: 1280px; line-height: 1.7; }
+    .source strong { color: #111; }
+    .note { margin-top: 8px; font-size: 12px; color: #666; max-width: 1280px; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <h1>東亞各國/地區移民至美國流量變化（桑基圖）</h1>
+  <p class="sub">依「最後居住國（Country of Last Residence）」統計，顯示各國/地區在不同時間段移入美國的人數流量。下方時間軸可播放/暫停並切換時間段。</p>
+  <div id="main"></div>
+  <div class="source">
+    <strong>資料來源：</strong>美國國土安全部（U.S. Department of Homeland Security）移民統計年鑑 2022（Yearbook of Immigration Statistics 2022），Table 2 “Persons Obtaining Lawful Permanent Resident Status by Region and Selected Country of Last Residence: Fiscal Years 1820 to 2022”。
+  </div>
+  <div class="note">
+    註：東亞範圍依 Table 2 所列項目，包含 China（中國）、Hong Kong（香港）、Japan（日本）、Korea（韓國/朝鮮，含南北韓）、Taiwan（台灣）；China、Hong Kong、Taiwan 於表中分列。數值為該時間段取得合法永久居留身分之人數。
+  </div>
+
+<script>
+const payload = {"periods": ["1820 to 1829", "1830 to 1839", "1840 to 1849", "1850 to 1859", "1860 to 1869", "1870 to 1879", "1880 to 1889", "1890 to 1899", "1900 to 1909", "1910 to 1919", "1920 to 1929", "1930 to 1939", "1940 to 1949", "1950 to 1959", "1960 to 1969", "1970 to 1979", "1980 to 1989", "1990 to 1999", "2000 to 2009", "2010 to 2019", "2020", "2021", "2022"], "countries": ["中國 China", "香港 Hong Kong", "日本 Japan", "韓國/朝鮮 Korea", "台灣 Taiwan"], "data": {"中國 China": [3, 8, 32, 35933, 54028, 133139, 65797, 15268, 19884, 20916, 30648, 5874, 16072, 8836, 14060, 17627, 170897, 342058, 591711, 707314, 39642, 48072, 62022], "香港 Hong Kong": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13781, 67047, 117350, 112132, 116894, 57583, 27341, 2143, 1602, 2564], "日本 Japan": [0, 0, 0, 0, 138, 193, 1583, 13998, 139712, 77125, 42057, 2683, 1557, 41968, 40956, 52812, 44150, 66582, 84552, 59145, 4153, 4336, 4248], "韓國/朝鮮 Korea": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 83, 4845, 27048, 241192, 322708, 179770, 209758, 201059, 16021, 12352, 14899], "台灣 Taiwan": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 721, 15657, 83155, 119051, 132647, 92657, 53860, 4759, 4233, 4714]}, "totals": [3, 8, 32, 35933, 54166, 133332, 67380, 29266, 159596, 98041, 72705, 8557, 17712, 70151, 164768, 512136, 768938, 837951, 1036261, 1048719, 66718, 70595, 88447], "colors": {"中國 China": "#d94f4f", "香港 Hong Kong": "#f2a93b", "日本 Japan": "#4a90d9", "韓國/朝鮮 Korea": "#3aa76d", "台灣 Taiwan": "#8a5ac8", "美國 United States": "#2c3e50"}, "target": "美國 United States"};
+const periods = payload.periods;
+const countries = payload.countries;
+const target = payload.target;
+const colors = payload.colors;
+
+function makeOptionForPeriod(idx) {
+  const period = periods[idx];
+  const values = countries.map(c => payload.data[c][idx]);
+  const total = payload.totals[idx];
+  const links = [];
+  countries.forEach((c, i) => {
+    const v = values[i];
+    if (v > 0) {
+      links.push({
+        source: c,
+        target: target,
+        value: v,
+        lineStyle: { color: 'source', opacity: 0.45 }
+      });
+    }
+  });
+  const nodes = countries.map(c => ({
+    name: c,
+    itemStyle: { color: colors[c] || '#999' }
+  })).concat([{ name: target, itemStyle: { color: colors[target] } }]);
+
+  // Build rich label info via graphic-like title is tricky; use series label
+  return {
+    title: {
+      text: '時間段：' + period,
+      subtext: '東亞五地合計：' + total.toLocaleString() + ' 人',
+      left: 'center',
+      top: 10,
+      textStyle: { fontSize: 20, color: '#333' },
+      subtextStyle: { fontSize: 14, color: '#666' }
+    },
+    series: [{
+      type: 'sankey',
+      top: 80,
+      left: 40,
+      right: 160,
+      bottom: 30,
+      nodeWidth: 28,
+      nodeGap: 28,
+      draggable: false,
+      layoutIterations: 0,
+      emphasis: { focus: 'adjacency' },
+      data: nodes,
+      links: links,
+      lineStyle: { curveness: 0.5 },
+      label: {
+        show: true,
+        fontSize: 13,
+        formatter: function(params) {
+          if (params.dataType === 'edge') {
+            const v = params.data.value;
+            const pct = total > 0 ? (v / total * 100) : 0;
+            return v.toLocaleString() + ' 人 (' + pct.toFixed(1) + '%)';
+          }
+          // node
+          if (params.name === target) {
+            return params.name + '\n合計 ' + total.toLocaleString() + ' 人';
+          }
+          // find value for this node
+          const c = params.name;
+          const idx2 = periods.indexOf(period);
+          const v = payload.data[c] ? payload.data[c][idx2] : 0;
+          const pct = total > 0 ? (v / total * 100) : 0;
+          return c + '  ' + v.toLocaleString() + ' 人 (' + pct.toFixed(1) + '%)';
+        }
+      },
+      tooltip: {
+        formatter: function(params) {
+          if (params.dataType === 'edge') {
+            const v = params.data.value;
+            const pct = total > 0 ? (v / total * 100) : 0;
+            return params.data.source + ' → ' + params.data.target + '<br/>' +
+                   '人數：<b>' + v.toLocaleString() + '</b><br/>' +
+                   '占東亞五地比例：<b>' + pct.toFixed(2) + '%</b>';
+          } else {
+            if (params.name === target) {
+              return target + '<br/>本期東亞五地合計：<b>' + total.toLocaleString() + '</b> 人';
+            }
+            const c = params.name;
+            const idx2 = periods.indexOf(period);
+            const v = payload.data[c][idx2];
+            const pct = total > 0 ? (v / total * 100) : 0;
+            return c + '<br/>人數：<b>' + v.toLocaleString() + '</b><br/>' +
+                   '占東亞五地比例：<b>' + pct.toFixed(2) + '%</b>';
+          }
+        }
+      }
+    }]
+  };
+}
+
+const options = periods.map((p, i) => makeOptionForPeriod(i));
+
+const chart = echarts.init(document.getElementById('main'));
+const option = {
+  baseOption: {
+    timeline: {
+      axisType: 'category',
+      orient: 'horizontal',
+      autoPlay: true,
+      inverse: false,
+      playInterval: 1800,
+      left: 60,
+      right: 60,
+      bottom: 20,
+      top: null,
+      width: null,
+      height: 55,
+      symbol: 'circle',
+      symbolSize: 10,
+      checkpointStyle: {
+        color: '#2c3e50',
+        borderColor: '#2c3e50',
+        borderWidth: 2,
+        symbolSize: 14,
+        animationDuration: 300
+      },
+      controlStyle: {
+        showNextBtn: true,
+        showPrevBtn: true,
+        showPlayBtn: true,
+        itemSize: 22,
+        itemGap: 16,
+        color: '#555',
+        borderColor: '#555',
+        playIcon: 'path://M31.6,53C17.5,53,6,41.5,6,27.4S17.5,1.8,31.6,1.8S57.2,13.3,57.2,27.4S45.7,53,31.6,53z M24.8,18.6v17.6l15.2-8.8L24.8,18.6z',
+        stopIcon: 'path://M31.6,53C17.5,53,6,41.5,6,27.4S17.5,1.8,31.6,1.8S57.2,13.3,57.2,27.4S45.7,53,31.6,53z M24.5,21.1h5v12.7h-5V21.1z M33.7,21.1h5v12.7h-5V21.1z'
+      },
+      lineStyle: { color: '#bbb' },
+      label: {
+        color: '#555',
+        fontSize: 11,
+        interval: 0,
+        rotate: 30,
+        formatter: function (s) { return s.replace(' to ', '-'); }
+      },
+      data: periods
+    },
+    tooltip: { trigger: 'item', triggerOn: 'mousemove' },
+    animationDurationUpdate: 600,
+    animationEasingUpdate: 'quinticInOut'
+  },
+  options: options
+};
+
+chart.setOption(option);
+window.addEventListener('resize', () => chart.resize());
+</script>
+</body>
+</html>

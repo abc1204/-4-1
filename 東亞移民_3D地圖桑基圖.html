@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>東亞國家移民至美國流量（3D地圖桑基圖）</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/dist/echarts-gl.min.js"></script>
+  <style>
+    body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif; background: #0b1020; color: #eee; }
+    .wrap { padding: 18px 22px 10px 22px; }
+    h1 { font-size: 22px; margin: 0 0 4px 0; color: #fff; }
+    .sub { color: #cfd8e3; margin: 0 0 10px 0; font-size: 14px; line-height: 1.6; }
+    #main { width: 100%; height: 74vh; min-height: 560px; }
+    .legend-note { font-size: 12px; color: #b9c6d8; margin-top: 6px; }
+    .source { margin-top: 12px; font-size: 13px; color: #d7e2f0; line-height: 1.7; max-width: 1280px; }
+    .source strong { color: #fff; }
+    .note { margin-top: 8px; font-size: 12px; color: #b9c6d8; line-height: 1.7; max-width: 1280px; padding-bottom: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>東亞國家移民至美國流量變化（3D 地圖）</h1>
+    <p class="sub">以 3D 地球呈現從選定東亞國家/地區移入美國的流向。線條粗細代表該國/地區在當期所選東亞國家中的移入比例（人數占比）。下方時間軸可播放不同時期，並可按暫停。</p>
+    <div id="main"></div>
+    <div class="legend-note">提示：可拖曳旋轉地球、滾輪縮放。滑鼠移到線條或點可查看該期人數與比例。</div>
+    <div class="source">
+      <strong>資料來源：</strong>美國國土安全部移民統計年鑑 2022
+    </div>
+    <div class="note">
+      註：本圖選取課本中常見東亞國家/地區（中國、日本、韓國/朝鮮、臺灣）作為示例；數據取自 U.S. Department of Homeland Security, Yearbook of Immigration Statistics 2022, Table 2（Country of Last Residence）。Korea 依原表含南北韓；China、Taiwan 於原表分列。線條粗細依「當期所選國家合計」之占比計算。
+    </div>
+  </div>
+
+<script>
+const payload = {"periods": ["1820 to 1829", "1830 to 1839", "1840 to 1849", "1850 to 1859", "1860 to 1869", "1870 to 1879", "1880 to 1889", "1890 to 1899", "1900 to 1909", "1910 to 1919", "1920 to 1929", "1930 to 1939", "1940 to 1949", "1950 to 1959", "1960 to 1969", "1970 to 1979", "1980 to 1989", "1990 to 1999", "2000 to 2009", "2010 to 2019", "2020", "2021", "2022"], "countries": ["中國 China", "日本 Japan", "韓國/朝鮮 Korea", "臺灣 Taiwan"], "data": {"中國 China": [3, 8, 32, 35933, 54028, 133139, 65797, 15268, 19884, 20916, 30648, 5874, 16072, 8836, 14060, 17627, 170897, 342058, 591711, 707314, 39642, 48072, 62022], "日本 Japan": [0, 0, 0, 0, 138, 193, 1583, 13998, 139712, 77125, 42057, 2683, 1557, 41968, 40956, 52812, 44150, 66582, 84552, 59145, 4153, 4336, 4248], "韓國/朝鮮 Korea": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 83, 4845, 27048, 241192, 322708, 179770, 209758, 201059, 16021, 12352, 14899], "臺灣 Taiwan": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 721, 15657, 83155, 119051, 132647, 92657, 53860, 4759, 4233, 4714]}, "totals": [3, 8, 32, 35933, 54166, 133332, 67380, 29266, 159596, 98041, 72705, 8557, 17712, 56370, 97721, 394786, 656806, 721057, 978678, 1021378, 64575, 68993, 85883], "coords": {"中國 China": [104.1954, 35.8617], "日本 Japan": [138.2529, 36.2048], "韓國/朝鮮 Korea": [127.7669, 35.9078], "臺灣 Taiwan": [120.9605, 23.6978]}, "colors": {"中國 China": "#e74c3c", "日本 Japan": "#3498db", "韓國/朝鮮 Korea": "#27ae60", "臺灣 Taiwan": "#9b59b6"}, "usCoord": [-98.5795, 39.8283], "usName": "美國 United States"};
+const periods = payload.periods;
+const countries = payload.countries;
+const data = payload.data;
+const totals = payload.totals;
+const coords = payload.coords;
+const colors = payload.colors;
+const usCoord = payload.usCoord;
+const usName = payload.usName;
+
+function buildOption(idx) {
+  const period = periods[idx];
+  const total = totals[idx] || 1;
+  const linesData = [];
+  const scatterData = [];
+  const maxVal = Math.max(...countries.map(c => data[c][idx]), 1);
+
+  countries.forEach(c => {
+    const v = data[c][idx];
+    const pct = total > 0 ? (v / total * 100) : 0;
+    const width = 1 + (pct / 100) * 18; // thickness by proportion
+    const coord = coords[c];
+    linesData.push({
+      coords: [coord, usCoord],
+      value: v,
+      pct: pct,
+      name: c,
+      lineStyle: {
+        color: colors[c],
+        width: width,
+        opacity: 0.85
+      }
+    });
+    scatterData.push({
+      name: c,
+      value: [coord[0], coord[1], 0, v, pct],
+      itemStyle: { color: colors[c] },
+      symbolSize: 8 + (pct / 100) * 18
+    });
+  });
+
+  // US point
+  scatterData.push({
+    name: usName,
+    value: [usCoord[0], usCoord[1], 0, total, 100],
+    itemStyle: { color: '#f5d76e' },
+    symbolSize: 14
+  });
+
+  return {
+    title: {
+      text: '時間段：' + period,
+      subtext: '所選東亞國家合計移入美國：' + (totals[idx] || 0).toLocaleString() + ' 人',
+      left: 'center',
+      top: 10,
+      textStyle: { color: '#ffffff', fontSize: 20 },
+      subtextStyle: { color: '#d6deea', fontSize: 14 }
+    },
+    series: [
+      {
+        name: '移民流向',
+        type: 'lines3D',
+        coordinateSystem: 'globe',
+        blendMode: 'lighter',
+        zlevel: 2,
+        effect: {
+          show: true,
+          trailWidth: 2,
+          trailLength: 0.15,
+          trailOpacity: 0.9,
+          trailColor: undefined,
+          constantSpeed: 18
+        },
+        lineStyle: { width: 2, opacity: 0.8 },
+        data: linesData
+      },
+      {
+        name: '移民流向(底線)',
+        type: 'lines3D',
+        coordinateSystem: 'globe',
+        blendMode: 'normal',
+        zlevel: 1,
+        effect: { show: false },
+        lineStyle: { opacity: 0.35 },
+        data: linesData.map(d => ({
+          coords: d.coords,
+          value: d.value,
+          pct: d.pct,
+          name: d.name,
+          lineStyle: { color: d.lineStyle.color, width: Math.max(1, d.lineStyle.width * 0.35), opacity: 0.25 }
+        }))
+      },
+      {
+        name: '國家/地區',
+        type: 'scatter3D',
+        coordinateSystem: 'globe',
+        zlevel: 3,
+        label: {
+          show: true,
+          position: 'right',
+          formatter: function(p) {
+            const v = p.data.value;
+            if (p.data.name === usName) return '美國';
+            return p.data.name.split(' ')[0] + '\n' + (v[3]||0).toLocaleString() + ' (' + (v[4]||0).toFixed(1) + '%)';
+          },
+          textStyle: { color: '#fff', fontSize: 11, backgroundColor: 'rgba(0,0,0,0.35)', padding: [3,4], borderRadius: 3 }
+        },
+        data: scatterData
+      }
+    ]
+  };
+}
+
+const options = periods.map((p, i) => buildOption(i));
+
+const chart = echarts.init(document.getElementById('main'));
+chart.setOption({
+  backgroundColor: '#0b1020',
+  tooltip: {
+    formatter: function(params) {
+      if (params.seriesType === 'lines3D') {
+        const d = params.data;
+        return '<b>' + d.name + ' → ' + usName + '</b><br/>' +
+               '時間段：' + periods[chart.getOption().timeline[0].currentIndex] + '<br/>' +
+               '人數：<b>' + Number(d.value).toLocaleString() + '</b><br/>' +
+               '占所選東亞國家比例：<b>' + Number(d.pct).toFixed(2) + '%</b>';
+      }
+      if (params.seriesType === 'scatter3D') {
+        const v = params.data.value;
+        const idx = chart.getOption().timeline[0].currentIndex;
+        if (params.data.name === usName) {
+          return '<b>美國 United States</b><br/>時間段：' + periods[idx] + '<br/>所選東亞國家合計：<b>' + Number(v[3]).toLocaleString() + '</b> 人';
+        }
+        return '<b>' + params.data.name + '</b><br/>' +
+               '時間段：' + periods[idx] + '<br/>' +
+               '移入美國人數：<b>' + Number(v[3]).toLocaleString() + '</b><br/>' +
+               '占所選東亞國家比例：<b>' + Number(v[4]).toFixed(2) + '%</b>';
+      }
+      return params.name;
+    }
+  },
+  globe: {
+    baseTexture: 'https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/example/data/world.topo.bathy.200401.jpg',
+    heightTexture: 'https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/example/data/bathymetry_bw_composite_4k.jpg',
+    shading: 'lambert',
+    environment: '#0b1020',
+    light: {
+      ambient: { intensity: 0.7 },
+      main: { intensity: 1.2, shadow: false }
+    },
+    viewControl: {
+      autoRotate: false,
+      rotateSensitivity: 1.2,
+      zoomSensitivity: 1.0,
+      alpha: 25,
+      beta: 190,
+      distance: 180,
+      minDistance: 80,
+      maxDistance: 350
+    }
+  },
+  timeline: {
+    axisType: 'category',
+    orient: 'horizontal',
+    autoPlay: true,
+    playInterval: 1800,
+    left: 60,
+    right: 60,
+    bottom: 5,
+    top: null,
+    height: 50,
+    symbol: 'circle',
+    symbolSize: 9,
+    checkpointStyle: {
+      color: '#f5d76e',
+      borderColor: '#f5d76e',
+      symbolSize: 13
+    },
+    controlStyle: {
+      showNextBtn: true,
+      showPrevBtn: true,
+      showPlayBtn: true,
+      itemSize: 20,
+      itemGap: 16,
+      color: '#d6deea',
+      borderColor: '#d6deea'
+    },
+    lineStyle: { color: '#6d7f96' },
+    label: {
+      color: '#d6deea',
+      fontSize: 10,
+      interval: 0,
+      rotate: 28,
+      formatter: function (s) { return s.replace(' to ', '-'); }
+    },
+    data: periods
+  },
+  options: options
+});
+
+window.addEventListener('resize', () => chart.resize());
+</script>
+</body>
+</html>
